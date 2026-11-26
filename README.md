@@ -1,29 +1,52 @@
-# Kandel Family — Android WebView project
 
-This Android Studio project wraps the website below in a simple Android app:
+name: Build Kandel Family APK
 
-- Website: https://www.kadelkp.com.np/?m=1
-- App name: Kandel Family
-- Package ID: `np.com.kadelkp.kandelfamily`
-- Minimum Android version: Android 6.0 (API 23)
+on:
+  workflow_dispatch:
 
-## Build the APK
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-1. Install the latest stable Android Studio.
-2. Open Android Studio and choose **Open**, then select this `KandelFamilyWebView` folder.
-3. Allow Gradle sync to finish. Install Android SDK Platform 35 if Android Studio asks.
-4. Select **Build > Build Bundle(s) / APK(s) > Build APK(s)**.
-5. When the build finishes, choose **locate** to find the APK (usually `app/build/outputs/apk/debug/app-debug.apk`).
-6. Transfer the APK to your Android phone and install it. You may need to allow installation from that file manager.
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-## Website logo
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
 
-The supplied image has been added as the app launcher logo. It is square-cropped to fit Android launcher icon formats; the original supplied image is not modified outside this project. Density-specific PNG icons are in the `mipmap-*` folders, and the square source is `app/src/main/assets/kandel_family_logo.png`.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
-## Notes
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses
 
-- Internet permission is included.
-- JavaScript and DOM storage are enabled for modern website features.
-- The Android back button navigates backward through website history.
-- This is a WebView wrapper; it requires an internet connection and does not make the website available offline.
-- This starter project does not yet implement push notifications or advanced file-upload handling.
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Extract Android project
+        run: |
+          mkdir project
+          unzip KandelFamily_Android_WebView_Project.zip -d project
+          find project -name gradlew -type f
+
+      - name: Locate project
+        run: |
+          PROJECT_DIR=$(dirname "$(find project -name settings.gradle.kts -type f | head -n 1)")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          test -n "$PROJECT_DIR"
+
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kandel-Family-APK
+          path: project/**/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
